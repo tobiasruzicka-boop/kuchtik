@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Kuchtík · Version 1.2.2</title>
+<title>Kuchtík · Version 1.2.3</title>
 <link rel="icon" type="image/png" sizes="192x192" href="../icon-192.png">
 <link rel="apple-touch-icon" sizes="180x180" href="../apple-touch-icon.png">
 <meta name="referrer" content="no-referrer">
@@ -138,7 +138,7 @@ footer:after{content:'';display:block;height:32px;background:var(--ornament) cen
 <div class="page">
 <header><span class="wordmark">Kuchtík</span>
 <div class="header-controls"><div class="lang" role="group" id="languages" aria-label="Sprache"><button type="button" lang="de" data-lang="de" aria-pressed="true">Deutsch</button><button type="button" lang="cs" data-lang="cs" aria-pressed="false">Česky</button></div><button type="button" id="settings-toggle" aria-expanded="false" aria-controls="settings" aria-label="Einstellungen" title="Einstellungen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2l2 .4.6 2.5 2 .9 2.2-1.3 1.7 1.7-1.3 2.2.9 2 2.5.6.4 2-.4 2-2.5.6-.9 2 1.3 2.2-1.7 1.7-2.2-1.3-2 .9-.6 2.5-2 .4-2-.4-.6-2.5-2-.9-2.2 1.3-1.7-1.7 1.3-2.2-.9-2-2.5-.6-.4-2 .4-2 2.5-.6.9-2L3.5 6.2l1.7-1.7 2.2 1.3 2-.9.6-2.5z" transform="translate(0 -1)"/></svg></button></div></header>
-<section id="settings" hidden aria-labelledby="settings-title"><div class="settings-head"><h2 id="settings-title"></h2><button id="settings-close" type="button" aria-label="Schließen">×</button></div><div class="library"><button id="import-library" type="button"></button><input id="library-file" type="file" accept=".json,application/json" hidden><button id="reload-library" type="button"></button><button id="drive-configure" type="button"></button><output id="library-status" role="status" aria-live="polite"></output></div><div class="settings-line"><button id="cache-clear" type="button"></button><output id="cache-status" role="status" aria-live="polite"></output></div><div class="settings-line"><span id="recipe-count-label"></span><strong id="recipe-count">0</strong></div><div class="settings-line"><span id="version-label"></span><strong>1.2.2 · Privat</strong></div></section><main><div class="back-row" id="back-row" hidden><button type="button" class="back" id="back" hidden></button><button type="button" class="back" id="home"></button></div><h1 id="heading" tabindex="-1">Rezeptkategorien</h1><section id="drive-access" hidden><button type="button" id="drive-connect"></button><output id="drive-message" role="status"></output><form id="drive-setup" hidden><label><span id="drive-client-label"></span><input id="drive-client" autocomplete="off" required></label><label><span id="drive-library-label"></span><input id="drive-library" autocomplete="off" required></label><label><span id="drive-images-label"></span><input id="drive-images" autocomplete="off" required></label><button id="drive-save" type="submit"></button></form></section><nav id="categories" aria-labelledby="heading"></nav><p class="empty" id="empty" hidden></p><article class="recipe" id="recipe" hidden></article><section id="food-view" hidden></section></main>
+<section id="settings" hidden aria-labelledby="settings-title"><div class="settings-head"><h2 id="settings-title"></h2><button id="settings-close" type="button" aria-label="Schließen">×</button></div><div class="library"><button id="import-library" type="button"></button><input id="library-file" type="file" accept=".json,application/json" hidden><button id="reload-library" type="button"></button><button id="drive-configure" type="button"></button><output id="library-status" role="status" aria-live="polite"></output></div><div class="settings-line"><button id="cache-clear" type="button"></button><output id="cache-status" role="status" aria-live="polite"></output></div><div class="settings-line"><span id="recipe-count-label"></span><strong id="recipe-count">0</strong></div><div class="settings-line"><span id="version-label"></span><strong>1.2.3 · Privat</strong></div></section><main><div class="back-row" id="back-row" hidden><button type="button" class="back" id="back" hidden></button><button type="button" class="back" id="home"></button></div><h1 id="heading" tabindex="-1">Rezeptkategorien</h1><section id="drive-access" hidden><button type="button" id="drive-connect"></button><output id="drive-message" role="status"></output><form id="drive-setup" hidden><label><span id="drive-client-label"></span><input id="drive-client" autocomplete="off" required></label><label><span id="drive-library-label"></span><input id="drive-library" autocomplete="off" required></label><label><span id="drive-images-label"></span><input id="drive-images" autocomplete="off" required></label><button id="drive-save" type="submit"></button></form></section><nav id="categories" aria-labelledby="heading"></nav><p class="empty" id="empty" hidden></p><article class="recipe" id="recipe" hidden></article><section id="food-view" hidden></section></main>
 <footer></footer>
 </div><button id="recipe-top" type="button" aria-label="Zum Rezeptanfang" title="Zum Rezeptanfang" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button></div>
 <script>
@@ -302,7 +302,9 @@ function buildGenericCalculator(r,state,servings,base,refs,t,fmt){
  input.oninput=update;minus.onclick=()=>{input.value=Math.max(1,state.amount-100);update()};plus.onclick=()=>{input.value=Math.min(100000000,state.amount+100);update()};reset.onclick=()=>{input.value=base.amount;if(yeast)yeast.value='fresh';update()};if(yeast)yeast.onchange=update;
  return {calc,update};
 }
-function buildRohlikyCalculator(r,state,servings,base,refs,t,fmt){
+// R0004 flour variants: starting values and optional extra water per 500 g flour.
+const rohlikyFlourProfiles=[["w550",["Weizenmehl Type 550","Pšeničná mouka Type 550"],270,10,["Etwa 8–10 Minuten mit der Maschine oder 12–15 Minuten von Hand kneten, bis der Teig elastisch ist.","Hněť asi 8–10 minut robotem nebo 12–15 minut rukou, až je těsto pružné."]],["w405",["Weizenmehl Type 405","Pšeničná mouka Type 405"],255,15,["Schonend kneten, früh die Elastizität prüfen. Wasserreserve nur nach Bedarf zugeben; der Teig soll formstabil bleiben.","Hněť šetrně, včas kontroluj pružnost. Rezervní vodu přidávej podle potřeby; těsto musí držet tvar."]],["hladka",["Hladká mouka (backstark)","Hladká mouka (s vyšší pekařskou silou)"],270,10,["Bei backstarker Hladká mouka wie beim Original kneten; Wasseraufnahme nach Teigkonsistenz beurteilen.","U kvalitní hladké mouky vhodné na pečivo hněť jako u původního receptu; vodu dolaď podle konzistence."]],["w812",["Weizenmehl Type 812","Pšeničná mouka Type 812"],280,20,["Bei Bedarf 10–20 Minuten vor dem weiteren Kneten quellen lassen. Bis zur Elastizität kneten; Gare nach Teigzustand beurteilen.","Podle potřeby nech těsto před dalším hnětením 10–20 minut odpočinout. Hněť do pružnosti; kynutí posuzuj podle stavu těsta."]],["d630",["Dinkelmehl Type 630","Špaldová mouka Type 630"],255,15,["Auf niedriger Stufe schonend und kürzer kneten, ab etwa 4 Minuten regelmäßig prüfen. Sobald das Teiggerüst stabil ist, aufhören; nicht überkneten.","Hněť šetrně na nízkou rychlost, od přibližně 4 minut pravidelně kontroluj. Jakmile je těsto pružné a soudržné, přestaň; nepřehněť ho."]],["tipo00",["Tipo 00 (backstark)","Mouka Tipo 00 (s vyšší pekařskou silou)"],260,20,["Backstarkes Tipo 00 verwenden. Wasserreserve langsam einarbeiten; Knetdauer nach Elastizität wählen.","Použij Tipo 00 vhodnou na kynuté pečivo. Rezervní vodu zapracuj postupně; dobu hnětení přizpůsob pružnosti těsta."]],["w1050",["Weizenmehl Type 1050","Pšeničná mouka Type 1050"],290,20,["Bei Bedarf 15–25 Minuten Teigruhe zum Quellen einplanen, dann bis zur Elastizität kneten. Das Gebäck wird dunkler und kompakter.","Podle potřeby nech těsto 15–25 minut odpočinout, pak hněť do pružnosti. Pečivo bude tmavší a hutnější."]]];
+function buildRohlikyCalculator(r,state,servings,base,refs,t,fmt,steps){
  const tr=language==='cs'?{
   by:'Přepočítat podle',people:'Počtu osob',rolls:'Počtu rohlíků',flour:'Množství mouky',yeast:'Droždí',fresh:'Čerstvé',instant:'Instantní sušené',peopleCount:'Počet osob',perPerson:'Rohlíků na osobu',rollCount:'Počet rohlíků',flourAmount:'Hmotnost mouky (g)',invalid:'Zadej prosím celé číslo větší než nula.',summary:(pieces,weight)=>{const noun=pieces===1?'rohlík':pieces<=4?'rohlíky':'rohlíků';return pieces+' '+noun+' · přibližně '+weight+' g těsta na kus'},yeastName:fresh=>fresh?'Čerstvé droždí':'Instantní sušené droždí',note:(r.calculator&&r.calculator.note&&r.calculator.note.cs)||'V Německu použij Weizenmehl Type 550. Navíc si připrav vodu na zvlhčení povrchu. Při větší dávce peč po jednom plechu.'
  }:{
@@ -311,6 +313,13 @@ function buildRohlikyCalculator(r,state,servings,base,refs,t,fmt){
  const cfg=r.calculator||{},baseRolls=positive(cfg.baseRolls)?cfg.baseRolls:16,freshYeast=positive(cfg.freshYeast)?cfg.freshYeast:15,instantYeast=positive(cfg.instantYeast)?cfg.instantYeast:5;
  const calc=el('section',undefined,'calculator');
  const grid1=el('div',undefined,'calc-grid'),grid2=el('div',undefined,'calc-grid');
+ const flourVariants=r.id==='R0004',cs=language==='cs';
+ const flourTypeLabel=el('label',cs?'Druh mouky':'Mehlsorte'),flourType=el('select');
+ for(const [id,names] of rohlikyFlourProfiles){const o=el('option',names[cs?1:0]);o.value=id;flourType.append(o)}
+ flourType.value=rohlikyFlourProfiles.some(p=>p[0]===state.flourType)?state.flourType:'w550';flourTypeLabel.append(flourType);
+ const processing=el('small');
+ const waterRef=refs.find(ref=>ref.ing.id==='water');
+ if(flourVariants&&waterRef&&!waterRef.noteEl){waterRef.noteEl=el('small');waterRef.labelText.parentElement.append(waterRef.noteEl)}
  const modeLabel=el('label',tr.by),mode=el('select');
  [['people',tr.people],['rolls',tr.rolls],['flour',tr.flour]].forEach(([v,txt])=>{const o=document.createElement('option');o.value=v;o.textContent=txt;mode.append(o)});
  mode.value=state.mode||'people';modeLabel.append(mode);
@@ -325,7 +334,8 @@ function buildRohlikyCalculator(r,state,servings,base,refs,t,fmt){
  const err=el('small',undefined,'error');err.setAttribute('role','status');err.hidden=true;
  const summary=el('output',undefined,'summary');summary.setAttribute('aria-live','polite');
  const reset=el('button',t.reset,'reset');reset.type='button';
- calc.append(el('h2',t.calc),grid1,grid2,err,summary,reset,el('small',tr.note));
+ calc.append(el('h2',t.calc));if(flourVariants)calc.append(flourTypeLabel);
+ calc.append(grid1,grid2,err,summary,reset,flourVariants?processing:el('small',tr.note));
  const positiveInteger=n=>Number.isSafeInteger(n)&&n>0;
  function syncVisibility(){
   const m=mode.value;
@@ -335,7 +345,7 @@ function buildRohlikyCalculator(r,state,servings,base,refs,t,fmt){
  }
  function update(){
   syncVisibility();
-  state.mode=mode.value;state.yeast=yeast.value;
+  state.mode=mode.value;state.yeast=yeast.value;if(flourVariants)state.flourType=flourType.value;
   state.people=peopleInput.valueAsNumber;state.perPerson=perPersonInput.valueAsNumber;state.rolls=rollsInput.valueAsNumber;state.flour=flourInput.valueAsNumber;
   const m=mode.value;
   const inputs=m==='people'?[peopleInput,perPersonInput]:m==='rolls'?[rollsInput]:[flourInput];
@@ -343,21 +353,28 @@ function buildRohlikyCalculator(r,state,servings,base,refs,t,fmt){
   if(m==='flour'){ratio=flourInput.valueAsNumber/base.amount;pieces=Math.max(1,Math.round(baseRolls*ratio));}
   else{pieces=m==='rolls'?rollsInput.valueAsNumber:peopleInput.valueAsNumber*perPersonInput.valueAsNumber;ratio=pieces/baseRolls;}
   const valid=inputs.every(inp=>positiveInteger(inp.valueAsNumber))&&positiveInteger(pieces)&&Number.isFinite(ratio)&&ratio>0;
+  const profile=rohlikyFlourProfiles.find(p=>p[0]===flourType.value)||rohlikyFlourProfiles[0],flourName=profile[1][cs?1:0],waterBase=profile[2]*base.amount/500,reserveBase=profile[3]*base.amount/500;
+  if(flourVariants){
+   processing.textContent=profile[4][cs?1:0]+' '+(cs?'Množství vody je orientační; rezervu přidávej postupně podle konzistence. Navíc si připrav vodu na zvlhčení povrchu. Peč po jednom plechu.':'Die Wassermenge ist ein Richtwert; Reserve nach Teigkonsistenz dosieren. Zusätzlich Wasser zum Befeuchten der Oberfläche bereithalten. Blechweise backen.');
+   if(steps?.firstElementChild)steps.firstElementChild.textContent=(cs?'Zadělej těsto z vybrané mouky. Čerstvé droždí rozmíchej v základním množství vlažné vody, instantní vmíchej do mouky. Přidej ostatní suroviny. ':'Den Teig mit dem ausgewählten Mehl ansetzen. Frische Hefe in der Grundmenge lauwarmem Wasser verrühren, Instanthefe direkt unter das Mehl mischen. Übrige Zutaten zugeben. ')+profile[4][cs?1:0]+(cs?' Rezervní vodu přidávej pouze podle potřeby.':' Wasserreserve nur bei Bedarf zugeben.');
+   if(waterRef?.noteEl)waterRef.noteEl.textContent=valid?(cs?'Rezerva podle potřeby: až ':'Reserve bei Bedarf: bis zu ')+fmt(reserveBase*ratio)+' ml'+(cs?' (navíc)':' (zusätzlich)'):'';
+  }
   err.hidden=valid;err.textContent=valid?'':tr.invalid;
-  if(!valid){servings.textContent='—';summary.textContent='';refs.forEach(ref=>{ref.quantity.textContent='—';ref.labelText.textContent=loc(ref.ing.name)});return}
+  if(!valid){servings.textContent='—';summary.textContent='';refs.forEach(ref=>{ref.quantity.textContent='—';ref.labelText.textContent=flourVariants&&ref.ing.id===r.baseIngredient?flourName:loc(ref.ing.name)});return}
   const yeastBase=yeast.value==='fresh'?freshYeast:instantYeast;
   servings.textContent=fmt(r.servings[0]*ratio,1)+(r.servings[0]===r.servings[1]?'':'–'+fmt(r.servings[1]*ratio,1))+' '+t.portions;
-  const doughWeight=Math.round((r.ingredients.reduce((sum,i)=>sum+((i.id==='yeast'?yeastBase:i.amount)),0)*ratio)/pieces);
-  summary.textContent=tr.summary(pieces,doughWeight);
+  const amountOf=i=>i.id==='yeast'?yeastBase:flourVariants&&i.id==='water'?waterBase:i.amount;
+  const doughWeight=Math.round(r.ingredients.reduce((sum,i)=>sum+amountOf(i),0)*ratio/pieces);
+  summary.textContent=tr.summary(pieces,doughWeight)+(flourVariants?(cs?' (bez rezervní vody)':' (ohne Wasserreserve)'):'');
   for(const ref of refs){
    const i=ref.ing;
-   ref.labelText.textContent=i.id==='yeast'?tr.yeastName(yeast.value==='fresh'):loc(i.name);
-   const scaled=(i.id==='yeast'?yeastBase:i.amount)*ratio;
+   ref.labelText.textContent=i.id==='yeast'?tr.yeastName(yeast.value==='fresh'):flourVariants&&i.id===r.baseIngredient?flourName:loc(i.name);
+   const scaled=amountOf(i)*ratio;
    ref.quantity.textContent=fmt(scaled)+(i.maxAmount===undefined?'':'–'+fmt(i.maxAmount*ratio))+' '+ingredientUnitText(i,scaled,i.maxAmount===undefined?null:i.maxAmount*ratio,t);
   }
  }
- [mode,yeast,peopleInput,perPersonInput,rollsInput,flourInput].forEach(node=>{node.addEventListener('input',update);node.addEventListener('change',update)});
- reset.onclick=()=>{mode.value=cfg.defaultMode||'people';yeast.value=cfg.defaultYeast||'fresh';peopleInput.value=positive(cfg.people)?cfg.people:8;perPersonInput.value=positive(cfg.perPerson)?cfg.perPerson:2;rollsInput.value=positive(cfg.rolls)?cfg.rolls:baseRolls;flourInput.value=positive(cfg.flour)?cfg.flour:base.amount;update()};
+ [mode,yeast,flourType,peopleInput,perPersonInput,rollsInput,flourInput].forEach(node=>{node.addEventListener('input',update);node.addEventListener('change',update)});
+ reset.onclick=()=>{mode.value=cfg.defaultMode||'people';yeast.value=cfg.defaultYeast||'fresh';flourType.value='w550';peopleInput.value=positive(cfg.people)?cfg.people:8;perPersonInput.value=positive(cfg.perPerson)?cfg.perPerson:2;rollsInput.value=positive(cfg.rolls)?cfg.rolls:baseRolls;flourInput.value=positive(cfg.flour)?cfg.flour:base.amount;update()};
  return {calc,update};
 }
 function renderRecipe(r){
@@ -365,9 +382,9 @@ function renderRecipe(r){
  const fmt=(n,d=2)=>n.toLocaleString(language==='cs'?'cs-CZ':'de-DE',{maximumFractionDigits:d});
  const meta=el('div',undefined,'meta'),servings=el('span');meta.append(el('span',r.minutes+' '+t.minutes),servings,el('span',r.id,'recipe-id'));
  const built=makeIngredientList(r,state),items=built.items,refs=built.refs;
- const calcCtl=(r.calculator&&r.calculator.type==='rohliky')?buildRohlikyCalculator(r,state,servings,base,refs,t,fmt):buildGenericCalculator(r,state,servings,base,refs,t,fmt);
  const steps=el('ol');for(const step of r.steps)steps.append(el('li',loc(step)));
- const tips=el('section',undefined,'tips'),tipList=el('ul');for(const tip of r.tips)tipList.append(el('li',loc(tip)));tips.append(el('h2',t.tips),tipList);
+ const calcCtl=(r.calculator&&r.calculator.type==='rohliky')?buildRohlikyCalculator(r,state,servings,base,refs,t,fmt,steps):buildGenericCalculator(r,state,servings,base,refs,t,fmt);
+ const tips=el('section',undefined,'tips'),tipList=el('ul');for(const [idx,tip] of r.tips.entries())tipList.append(el('li',r.id==='R0004'&&r.calculator?.type==='rohliky'&&idx===0?(language==='cs'?'Výchozí je mouka Type 550. Jiné druhy vyber v přepočtu; doporučené množství vody uprav podle skutečné konzistence těsta.':'Type 550 ist die Standardeinstellung. Andere Mehlsorten im Mengenrechner auswählen und die vorgeschlagene Wassermenge nach Teigkonsistenz anpassen.'):loc(tip)));tips.append(el('h2',t.tips),tipList);
  view.replaceChildren(el('p',loc(r.description),'intro'),meta,calcCtl.calc,el('h2',t.ingredients),items,el('h2',t.steps),steps,tips,el('p',t.source+': '+loc(r.source),'source'));
  const photo=recipePhoto(r);if(photo)view.prepend(photo);calcCtl.update();
 }
