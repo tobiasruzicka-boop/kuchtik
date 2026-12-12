@@ -1,0 +1,71 @@
+name: Apply targeted shopping row tap fix
+on:
+  push:
+    branches: [fix/shopping-row-tap-229]
+    paths: [.github/workflows/shop-row-tap-once.yml]
+permissions:
+  contents: write
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Patch and test existing source
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git hash-object v2/index.html)" = "368187d2e6c6a988012ba368173fe4605168c0c9"
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          p=Path('v2/index.html')
+          s=p.read_bytes().decode('utf-8')
+          old="""  check.onchange=k2Run(async()=>{const v=check.checked;check.disabled=true;try{await shopMutate('shoppingCheck',{id:i.id,checked:v})}catch(e){check.checked=i.checked;throw e}finally{check.disabled=false}});"""
+          new="""  row.style.cursor='pointer';
+            row.onclick=e=>{if(k2Busy||check.disabled||e.target.closest('button,input,label,a'))return;check.click()};
+            check.onclick=e=>{if(k2Busy)e.preventDefault()};
+            check.onchange=()=>{if(k2Busy){check.checked=i.checked;return}return k2Run(async()=>{const v=check.checked;check.disabled=true;row.classList.toggle('checked',v);try{await shopMutate('shoppingCheck',{id:i.id,checked:v})}catch(e){check.checked=i.checked;row.classList.toggle('checked',i.checked);throw e}finally{check.disabled=false}})()};"""
+          assert s.count(old)==1, 'Expected exactly one checkbox handler'
+          assert s.count('2.2.8 · Test')==1, 'Unexpected app version'
+          s=s.replace(old,new,1).replace('2.2.8 · Test','2.2.9 · Test',1).replace('Version 2.2.8 Test','Version 2.2.9 Test')
+          # Explicit completed styling, scoped to shopping rows.
+          assert s.count('</head>')==1
+          s=s.replace('</head>','<style>.shop-row.checked .shop-name,.shop-row.checked .shop-qty{text-decoration:line-through}</style>\n</head>',1)
+          p.write_bytes(s.encode('utf-8'))
+          scripts=re.findall(r'<script(?:\s[^>]*)?>([\s\S]*?)</script>',s)
+          assert scripts
+          for i,script in enumerate(scripts):
+              Path(f'/tmp/kuchtik-{i}.js').write_text(script)
+          Path('/tmp/shop-handler.js').write_text(new)
+          PY
+          for f in /tmp/kuchtik-*.js; do node --check "$f"; done
+          node <<'JS'
+          const assert=require('node:assert/strict');
+          const source=require('fs').readFileSync('/tmp/shop-handler.js','utf8');
+          async function test(){
+            let k2Busy=false, calls=[], fail=false, checkedClass=false;
+            const i={id:'a',checked:false}, row={style:{},classList:{toggle:(k,v)=>{checkedClass=v}}};
+            const check={checked:false,disabled:false,click(){this.checked=!this.checked;return this.onchange()}};
+            const k2Run=fn=>async()=>{if(k2Busy)return;k2Busy=true;try{await fn()}catch(e){}finally{k2Busy=false}};
+            const shopMutate=async(action,data)=>{calls.push({action,data});if(fail)throw Error('network');i.checked=data.checked};
+            eval(source);
+            const target={closest:()=>null},button={closest:()=>true};
+            row.onclick({target:button});assert.equal(calls.length,0);
+            row.onclick({target});assert.equal(checkedClass,true);await new Promise(setImmediate);assert.equal(calls.length,1);assert.equal(i.checked,true);
+            row.onclick({target});await new Promise(setImmediate);assert.equal(i.checked,false);assert.equal(checkedClass,false);
+            fail=true;row.onclick({target});await new Promise(setImmediate);assert.equal(i.checked,false);assert.equal(check.checked,false);assert.equal(checkedClass,false);
+            k2Busy=true;row.onclick({target});assert.equal(calls.length,3);
+            console.log('Row tap, uncheck, delete exclusion, busy guard and rollback tests passed');
+          }
+          test().catch(e=>{console.error(e);process.exit(1)});
+          JS
+          git diff --check
+          git diff --stat
+      - name: Commit only the tested fix and remove this temporary workflow
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add v2/index.html
+          git rm .github/workflows/shop-row-tap-once.yml
+          git commit -m "Enable shopping list row tap in Kuchtik 2.2.9"
+          git push origin HEAD:fix/shopping-row-tap-229
