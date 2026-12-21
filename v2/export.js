@@ -1,4 +1,4 @@
-/* Kuchtík 2.2.11 – local cookbook backup and print/export.
+/* Kuchtík 2.2.13 – local cookbook backup and print/export.
  * Uses only the existing authorized API and browser capabilities. No third-party service.
  * Backups exclude tokens, account records, access links and other users' private data.
  */
@@ -78,7 +78,12 @@ const k2Export = (() => {
       const dash=await k2Api('dashboard');still(s);if(dash.user.id!==s.user||dash.user.role==='reader')throw Error('FORBIDDEN');
       priv=privateData(dash);entries=priv.map(privateEntry);
     }
-    return {scope,library,priv,entries};
+    let family=null;
+    if(k2Dash?.familyVersion===1){family=await k2Api('familyExport',{scope});still(s);
+      if(family?.version!==1||!Array.isArray(scope==='common'?family.records:family.notes))throw Error('FORMAT');
+      if(scope==='common')for(const e of entries)e.family=family.records.find(r=>r.id===e.id);
+    }
+    return {scope,library,priv,entries,family};
   }
   async function verifySnapshot(snap,s){
     still(s);
@@ -87,7 +92,20 @@ const k2Export = (() => {
     }else{
       const latest=await k2Api('dashboard');if(latest.user.id!==s.user||JSON.stringify(privateData(latest))!==JSON.stringify(snap.priv))throw Error('CHANGED');
     }
+    if(snap.family){const latest=await k2Api('familyExport',{scope:snap.scope});still(s);if(JSON.stringify(latest)!==JSON.stringify(snap.family))throw Error('CHANGED')}
     still(s);
+  }
+  async function familyPhotos(snap,s,strict){
+    const map=new Map(),failures=[];
+    if(snap.scope!=='common'||!snap.family)return {map,failures};
+    for(const entry of snap.entries.filter(e=>e.family?.history?.hasPhoto)){
+      still(s);try{
+        const data=await k2Api('familyPhoto',{scope:'common',id:entry.id,expected:entry.family.history.updated});still(s);
+        const pic=photoBytes(data);if(!data.startsWith('data:image/jpeg;base64,'))throw Error('IMAGE');
+        const path='Familiengeschichte/'+entry.id+'.jpg';if(!safePath(path))throw Error('FORMAT');
+        map.set(entry.id,{...pic,path,url:data});
+      }catch(e){still(s);if(e.message==='CONFLICT'||strict)throw e;failures.push(entry.id+' (Original)')}
+    }return {map,failures};
   }
   async function photos(entries,s,onProgress,strict){
     let idx=0,done=0;const failures=[];const results=new Map();
@@ -116,7 +134,7 @@ const k2Export = (() => {
     await Promise.all(workers);still(s);if(strict&&failures.length)throw Error('MISSING_IMAGES:'+failures.join(', '));
     return {results,failures};
   }
-  function bookHtml(entries,lang,photoMap,{offline=false,now=today(),single=false,missing=[]}={}){
+  function bookHtml(entries,lang,photoMap,{offline=false,now=today(),single=false,missing=[],familyMap=new Map()}={}){
     const L=(de,cs)=>tr(lang,de,cs),T=x=>escape(text(x,lang)),fmt=n=>Number(n).toLocaleString(lang==='cs'?'cs-CZ':'de-DE',{maximumFractionDigits:2}),u=ui[lang].units;
     const blocks=entries.map(e=>{
       const r=e.recipe,p=photoMap.get(e.id),photo=p?'<figure><img alt="'+T(r.title)+'" src="'+escape(offline?p.path:p.url)+'"><figcaption>'+escape(r.image?.credit||L('Rezeptbild','Obrázek receptu'))+'</figcaption></figure>':'';
@@ -135,7 +153,13 @@ const k2Export = (() => {
         let offset=0;body=r.calculator.stages.map((s,i)=>{const a='<h2>'+T(s.title)+'</h2>'+ingr(r.ingredients.filter(x=>x.stage===i+1))+(s.extra?.length?'<ul>'+s.extra.map(x=>'<li>'+T(x)+'</li>').join('')+'</ul>':'')+steps(r.steps.slice(offset,offset+s.stepCount));offset+=s.stepCount;return a}).join('');
       }else body='<h2>'+L('Zutaten','Suroviny')+'</h2>'+ingr(r.ingredients)+'<h2>'+L('Zubereitung','Postup')+'</h2>'+steps(e.steps||r.steps);
       const category=typeof nameOf==='function'?text(categories[recipeCategory(r)]?{de:categories[recipeCategory(r)][0],cs:categories[recipeCategory(r)][1]}:r.category,lang):r.category;
-      return '<article id="r-'+escape(e.id)+'"><header><span>'+escape(category||'')+' · '+escape(r.id||'')+'</span><h1>'+T(r.title)+'</h1><p class="meta">'+escape(m)+' · '+(e.current?L('Aktuelle Mengen','Aktuální množství'):L('Originalmengen','Původní množství'))+'</p></header>'+photo+(text(r.description,lang)?'<p>'+T(r.description)+'</p>':'')+body+((r.tips||[]).length?'<h2>'+L('Kochtipps','Tipy')+'</h2><ul>'+r.tips.map(x=>'<li>'+T(x)+'</li>').join('')+'</ul>':'')+(text(r.source,lang)?'<footer>'+L('Quelle','Zdroj')+': '+T(r.source)+'</footer>':'')+'</article>';
+      const family=e.family,history=family?.history,original=familyMap.get(e.id);
+      const fieldLabels=[['origin','Herkunft','Původ'],['from','Überliefert von','Od koho recept pochází'],['since','In der Familie seit','V rodině od'],['story','Persönliche Geschichte','Rodinný příběh'],['variants','Überlieferte Varianten','Tradované varianty']];
+      const hist=history?fieldLabels.filter(([k])=>text(history.fields[k],lang)).map(([k,de,cs])=>'<p><strong>'+L(de,cs)+'</strong><br>'+T(history.fields[k]).replace(/\n/g,'<br>')+'</p>').join(''):'';
+      const originalHtml=original?'<figure><img alt="'+L('Handgeschriebenes Original','Ručně psaný originál')+'" src="'+escape(offline?original.path:original.url)+'"><figcaption>'+L('Handgeschriebenes Original','Ručně psaný originál')+'</figcaption></figure>':'';
+      const comments=(family?.comments||[]).map(c=>'<p><strong>'+escape(c.author)+'</strong> · '+escape(new Date(c.created).toLocaleDateString(lang==='cs'?'cs-CZ':'de-DE'))+'<br>'+escape(c.text).replace(/\n/g,'<br>')+'</p>').join('');
+      const familyHtml=(hist||originalHtml?'<h2>'+L('Geschichte des Rezepts','Historie receptu')+'</h2>'+hist+originalHtml:'')+(comments?'<h2>'+L('Kocherfahrungen','Zkušenosti s vařením')+'</h2>'+comments:'');
+      return '<article id="r-'+escape(e.id)+'"><header><span>'+escape(category||'')+' · '+escape(r.id||'')+'</span><h1>'+T(r.title)+'</h1><p class="meta">'+escape(m)+' · '+(e.current?L('Aktuelle Mengen','Aktuální množství'):L('Originalmengen','Původní množství'))+'</p></header>'+photo+(text(r.description,lang)?'<p>'+T(r.description)+'</p>':'')+body+((r.tips||[]).length?'<h2>'+L('Kochtipps','Tipy')+'</h2><ul>'+r.tips.map(x=>'<li>'+T(x)+'</li>').join('')+'</ul>':'')+(text(r.source,lang)?'<footer>'+L('Quelle','Zdroj')+': '+T(r.source)+'</footer>':'')+familyHtml+'</article>';
     });
     const title=single?text(entries[0]?.recipe.title,lang):L('Kuchtík – Mein Kochbuch','Kuchtík – Moje kuchařka');
     const css='*{box-sizing:border-box}html{background:#e8e2d4;color:#292d22;font:16px/1.5 Georgia,serif}body{max-width:210mm;margin:0 auto;background:#fcf9f0;padding:16px 22px}#tools{position:sticky;top:0;background:#f8eed9;padding:12px;z-index:2;border:1px solid #c9b797;display:flex;flex-wrap:wrap;gap:12px;align-items:center;font:14px system-ui}button{padding:9px 16px;border:1px solid #3b5034;background:#3b5034;color:white;font:inherit;border-radius:6px;cursor:pointer}h1{font-size:29px;line-height:1.15;color:#384c31;margin:.3em 0}h2{font-size:20px;color:#945732;border-bottom:1px solid #d8cab6;margin:1.2em 0 .4em;break-after:avoid}header>span,.meta,figcaption,footer{font:12px/1.5 system-ui;color:#5e5c4d}footer{margin-top:24px;overflow-wrap:anywhere;border-top:1px solid #d8cab6;padding-top:8px}article{padding:12px 0 24px}figure{margin:12px 0;break-inside:avoid}img{display:block;width:100%;height:auto;max-height:70mm;object-fit:contain;object-position:left}table{width:100%;border-collapse:collapse;font:14px/1.4 system-ui}tr{break-inside:avoid;border-bottom:1px solid #d8cab6}td{padding:6px 0;vertical-align:top}td:last-child{text-align:right;font-weight:bold;white-space:nowrap}td small{display:block;color:#625b4b;font-size:12px}li{margin:5px 0;break-inside:avoid}nav ul{padding-left:22px;columns:2}nav a{color:#384c31;text-decoration:none}nav li{break-inside:avoid}.cover{padding:35px 0 15px}.warning{color:#923a1e} @page{size:A4;margin:16mm 15mm}@media print{html,body{background:white;margin:0;padding:0;max-width:none}#tools{display:none!important}.cover{break-after:page}article{break-before:page;padding:0}article:first-of-type{break-before:auto}figure{max-width:100%;}h1{font-size:24pt}a{color:inherit}body{font-size:11pt}nav ul{columns:2}}';
@@ -157,20 +181,22 @@ const k2Export = (() => {
     try{
       if(kind==='pdf')w=openPrint(lang);
       progress(L('Rezepte werden geladen …','Načítání receptů …'));
-      const snap=await snapshot(scope,s);if(!snap.entries.length)throw Error('EMPTY');
+      const snap=await snapshot(scope,s);if(!snap.entries.length&&!(kind==='zip'&&scope==='private'&&snap.family?.notes?.length))throw Error('EMPTY');
       const {results,failures}=await photos(snap.entries,s,(a,b)=>{const msg=L('Bilder / Rezepte: ','Obrázky / recepty: ')+a+' / '+b;progress(msg);statusPrint(w,msg)},kind==='zip');
+      const fp=await familyPhotos(snap,s,kind==='zip');failures.push(...fp.failures);
       await verifySnapshot(snap,s);still(s);
       if(kind==='pdf'){
         if(!w||w.closed)throw Error('POPUP');
-        w.document.open();w.document.write(bookHtml(snap.entries,lang,results,{missing:failures}));w.document.close();
+        w.document.open();w.document.write(bookHtml(snap.entries,lang,results,{missing:failures,familyMap:fp.map}));w.document.close();
         progress(failures.length?L('Druckansicht bereit; fehlende Bilder sind gekennzeichnet.','Tisk je připraven; chybějící obrázky jsou označené.'):L('Druckansicht bereit. Im Druckdialog „Als PDF speichern“ wählen.','Tisk je připraven. Zvol „Uložit jako PDF“.'));
       }else{
         const list=[],json=snap.scope==='common'?'Kuchtik_Rezepte.json':'Kuchtik_Private_Rezepte.json';
         list.push([json,JSON.stringify(snap.library||{schemaVersion:1,recipes:snap.priv},null,2)]);
         if(scope==='common')list.push(['Kuchtik_Lebensmittel.json',JSON.stringify(foodData,null,2)]);
         for(const p of results.values())list.push([p.path,p.data]);
-        const manifest={format:'Kuchtik-Backup',version:1,created:new Date().toISOString(),scope,recipes:snap.entries.length,images:Array.from(results,([id,p])=>({id,path:p.path,bytes:p.data.length})),files:list.map(([path])=>path)};
-        list.push(['manifest.json',JSON.stringify(manifest,null,2)],['Kuchtik_Kochbuch.html',bookHtml(snap.entries,lang,results,{offline:true})],['README.txt','Kuchtík – ZIP-Export / export ZIP\n\n'+L('ZIP entpacken und Kuchtik_Kochbuch.html lokal öffnen. JSON und Bilder zusammen aufbewahren. Die Originalmengen sind enthalten. Keine Zugangsdaten, keine Benutzerkonten. Wiederherstellung nur nach Prüfung durch den Administrator.','Rozbal ZIP a otevři Kuchtik_Kochbuch.html. Uchovej JSON a obrázky společně. Obsahuje původní množství. Bez přístupových údajů a účtů. Obnova pouze po kontrole správcem.')]);
+        if(snap.family){list.push([scope==='common'?'Kuchtik_Familiengeschichte.json':'Kuchtik_Meine_Kochnotizen.json',JSON.stringify(snap.family,null,2)]);for(const pic of fp.map.values())list.push([pic.path,pic.data]);}
+        const manifest={format:'Kuchtik-Backup',version:1,created:new Date().toISOString(),scope,recipes:snap.entries.length,images:Array.from(results,([id,p])=>({id,path:p.path,bytes:p.data.length})),files:list.map(([path])=>path),...(snap.family?{familyVersion:1,familyImages:Array.from(fp.map,([id,p])=>({id,path:p.path,bytes:p.data.length}))}:{})};
+        list.push(['manifest.json',JSON.stringify(manifest,null,2)],['Kuchtik_Kochbuch.html',bookHtml(snap.entries,lang,results,{offline:true,familyMap:fp.map})],['README.txt','Kuchtík – ZIP-Export / export ZIP\n\n'+L('ZIP entpacken und Kuchtik_Kochbuch.html lokal öffnen. JSON und Bilder zusammen aufbewahren. Die Originalmengen sind enthalten. Keine Zugangsdaten, keine Benutzerkonten. Gemeinsame Familiengeschichte bzw. eigene private Kochnotizen sind bei Verfügbarkeit enthalten. Wiederherstellung nur nach Prüfung durch den Administrator.','Rozbal ZIP a otevři Kuchtik_Kochbuch.html. Uchovej JSON a obrázky společně. Obsahuje původní množství. Bez přístupových údajů a účtů. Je-li dostupná, obsahuje společnou rodinnou historii nebo vlastní soukromé poznámky. Obnova pouze po kontrole správcem.')]);
         const blob=zip(list);still(s);download(blob,'Kuchtik_'+(scope==='common'?'Kochbuch':'Privat')+'_'+today()+'.zip');progress(L('ZIP erstellt: ','ZIP vytvořen: ')+snap.entries.length+L(' Rezepte, ',' receptů, ')+results.size+L(' Bilder.',' obrázků.'));
       }
     }catch(e){const msg=e.message==='POPUP'?L('Bitte Pop-ups für Kuchtík erlauben und erneut versuchen.','Povol vyskakovací okna pro Kuchtík a zkus to znovu.'):errorText(e,lang);if(w&&!w.closed)statusPrint(w,msg);progress(msg)}
@@ -186,12 +212,26 @@ const k2Export = (() => {
     const ids=new Set(),paths=new Set();
     if(expected.length!==m.images.length)throw Error('FORMAT');
     for(const img of m.images){const r=expected.find(x=>x.id===img.id);if(!r||!safePath(img.path)||!img.path.startsWith('Bilder/')||ids.has(img.id)||paths.has(img.path)||(r.path&&r.path!==img.path)||!files.has(img.path)||files.get(img.path).length!==img.bytes)throw Error('FORMAT');const raw=files.get(img.path),ext=img.path.split('.').pop().toLowerCase();const valid=(ext==='webp'&&raw.length>=12&&String.fromCharCode(...raw.subarray(0,4))==='RIFF'&&String.fromCharCode(...raw.subarray(8,12))==='WEBP')||((ext==='jpg'||ext==='jpeg')&&raw.length>=4&&raw[0]===255&&raw[1]===216&&raw[raw.length-2]===255&&raw[raw.length-1]===217)||(ext==='png'&&raw.length>=8&&[137,80,78,71,13,10,26,10].every((v,i)=>raw[i]===v));if(!valid)throw Error('FORMAT');if(m.scope==='common')await checkPhotoHash(data.recipes.find(x=>x.id===img.id),{data:raw});ids.add(img.id);paths.add(img.path)}
+    if(m.familyVersion!==undefined){
+      if(m.familyVersion!==1||!Array.isArray(m.familyImages))throw Error('FORMAT');
+      const name=m.scope==='common'?'Kuchtik_Familiengeschichte.json':'Kuchtik_Meine_Kochnotizen.json';
+      if(!m.files.includes(name)||!files.has(name))throw Error('FORMAT');
+      const f=json(name);if(f.version!==1)throw Error('FORMAT');
+      if(m.scope==='private'){
+        if(m.familyImages.length||!Array.isArray(f.notes)||!f.notes.every(n=>['common','private'].includes(n.scope)&&typeof n.id==='string'&&typeof n.text==='string'&&Number.isFinite(n.updated)))throw Error('FORMAT');
+      }else{
+        if(!Array.isArray(f.records)||new Set(f.records.map(r=>r.id)).size!==f.records.length||!f.records.every(r=>data.recipes.some(x=>x.id===r.id)&&Array.isArray(r.comments)&&r.comments.every(c=>typeof c.text==='string'&&typeof c.author==='string'&&Number.isFinite(c.created))&&(!r.history||typeof r.history.fields==='object'&&typeof r.history.hasPhoto==='boolean'&&Number.isFinite(r.history.updated))))throw Error('FORMAT');
+        const expected=f.records.filter(r=>r.history?.hasPhoto).map(r=>r.id),seen=new Set();
+        if(expected.length!==m.familyImages.length)throw Error('FORMAT');
+        for(const img of m.familyImages){const raw=files.get(img.path);if(!expected.includes(img.id)||seen.has(img.id)||img.path!=='Familiengeschichte/'+img.id+'.jpg'||!m.files.includes(img.path)||!raw||raw.length!==img.bytes||raw.length<4||raw[0]!==255||raw[1]!==216||raw[raw.length-2]!==255||raw[raw.length-1]!==217)throw Error('FORMAT');seen.add(img.id)}
+      }
+    }
     return {recipes:m.recipes,images:m.images.length,scope:m.scope,created:m.created};
   }
   function view(){
     const p=k2Base(k2L('Sicherung & Export','Záloha a export'));
     p.append(k2Button(k2L('Zurück zu Mein Bereich','Zpět do Mého prostoru'),()=>k2Show('dashboard')));
-    const note=el('p',k2L('ZIP enthält die Originalrezepte in beiden Sprachen, Bilder und ein offline lesbares Kochbuch. PDF verwendet die gewählte Sprache.','ZIP obsahuje původní recepty v obou jazycích, obrázky a kuchařku pro čtení offline. PDF používá zvolený jazyk.'),'k2-small');
+    const note=el('p',k2L('ZIP enthält Originalrezepte, Bilder und ein offline lesbares Kochbuch – im gemeinsamen Export auch Familiengeschichten und Kommentare, im privaten ZIP zusätzlich deine Kochnotizen. PDF verwendet die gewählte Sprache.','ZIP obsahuje původní recepty, obrázky a kuchařku pro čtení offline – ve společném exportu i rodinné příběhy a komentáře, v soukromém ZIP i tvé poznámky. PDF používá zvolený jazyk.'),'k2-small');
     p.append(note);const status=el('p','','k2-small');status.setAttribute('role','status');status.setAttribute('aria-live','polite');const buttons=[];
     const job=async(scope,kind)=>{if(k2Busy)return;k2Busy=true;buttons.forEach(b=>b.disabled=true);try{await perform(scope,kind,msg=>{status.textContent=msg})}finally{k2Busy=false;buttons.forEach(b=>b.disabled=false)}};
     function card(scope,title){
@@ -200,7 +240,7 @@ const k2Export = (() => {
         const b=k2Button(k2L(de,cs),()=>job(scope,kind),kind==='zip'?'primary':'');buttons.push(b);box.append(b);
       }p.append(box);
     }
-    card('common',k2L('Gemeinsames Kochbuch','Společná kuchařka'));if(k2User?.role!=='reader')card('private',k2L('Meine privaten Rezepte','Moje soukromé recepty'));
+    card('common',k2L('Gemeinsames Kochbuch','Společná kuchařka'));if(k2User?.role!=='reader')card('private',k2L('Meine privaten Rezepte & Kochnotizen','Moje soukromé recepty a poznámky'));
     const box=el('div',undefined,'k2-card'),input=el('input');input.type='file';input.accept='.zip,application/zip';input.hidden=true;
     const verify=k2Button(k2L('Sicherung prüfen (ZIP)','Zkontrolovat zálohu (ZIP)'),()=>input.click());buttons.push(verify);box.append(el('h2',k2L('Wiederherstellung vorbereiten','Příprava obnovy')),el('p',k2L('Prüft eine Kuchtík-ZIP-Datei ohne Daten zu verändern. Die Wiederherstellung erfolgt separat durch den Administrator.','Ověří ZIP Kuchtík bez změny dat. Obnovu provede správce samostatně.'),'k2-small'),input,verify);p.append(box,status);
     input.onchange=async()=>{const f=input.files[0];if(!f||k2Busy)return;k2Busy=true;buttons.forEach(b=>b.disabled=true);try{status.textContent=k2L('Sicherung wird geprüft …','Kontrola zálohy …');const x=await check(f);status.textContent=k2L('Sicherung gültig: ','Záloha platná: ')+x.recipes+k2L(' Rezepte, ',' receptů, ')+x.images+k2L(' Bilder. Keine Daten verändert.',' obrázků. Žádná data nebyla změněna.')}catch(e){status.textContent=k2L('Sicherung ungültig oder unvollständig. Keine Daten verändert.','Záloha neplatná nebo neúplná. Žádná data nebyla změněna.')}finally{input.value='';k2Busy=false;buttons.forEach(b=>b.disabled=false)}};
